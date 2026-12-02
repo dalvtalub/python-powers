@@ -1,6 +1,6 @@
 ---
 name: precise-types
-description: Use when a type checker (ty, mypy, pyright) or linter reports a diagnostic, when tempted to add `# type: ignore`, `# noqa`, a rule override, or `typing.Any`, or when a type is unclear. Fix the cause in the code instead of suppressing the diagnostic.
+description: "Use when a type checker (ty, mypy, pyright) or linter reports a diagnostic, when tempted to add `# type: ignore`, `# noqa`, a rule override, or `typing.Any`, or when a type is unclear. Fix the cause in the code instead of suppressing the diagnostic."
 ---
 
 # Precise Types: Fix Type Errors, Do Not Suppress Them, No `Any` Placeholders
