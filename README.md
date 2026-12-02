@@ -1,0 +1,65 @@
+# python-powers
+
+Opinionated Python coding rules for [Claude Code](https://claude.com/claude-code), packaged as a plugin.
+
+Each rule is a skill with the full text and good/bad examples. A `SessionStart` hook loads a short index of all
+rules into every session, so Claude knows they exist and opens the right skill before writing code in that area.
+
+## Rules
+
+| Skill | In one line |
+| --- | --- |
+| `python-code-standards` | Simplest correct design, focused functions, typed domain objects, fail clearly. |
+| `explicit-signatures` | Name the parameters a function uses; no bare `*`, no `*args` / `**kwargs` for a known shape. |
+| `precise-types` | Fix type-checker diagnostics in the code; no blanket ignores, no rule switches, no `Any` placeholders. |
+| `no-needless-abstractions` | No pass-through wrappers, no `utils` modules for one-off logic. |
+| `avoid-unnecessary-try-except` | Guards, membership checks and `.get()` before `try/except` control flow. |
+| `no-circular-imports` | A cycle means misplaced code: move the shared concept down, never hide it behind a local import. |
+| `no-comments-unless-requested` | No new comments or docstrings unless asked; no narration, no change notes. |
+| `class-method-order` | Callers above callees; entry points above the private helpers they call. |
+| `llm-model-settings-compatibility` | Check that a model family supports each setting before adding an LLM config. |
+
+A project's own `CLAUDE.md` and rules take precedence over these.
+
+## Install
+
+```bash
+claude plugin marketplace add <your-github-user>/python-powers
+claude plugin install python-powers@python-powers
+```
+
+Or inside Claude Code:
+
+```text
+/plugin marketplace add <your-github-user>/python-powers
+/plugin install python-powers@python-powers
+```
+
+For local development, point the marketplace at the checkout instead:
+
+```bash
+claude plugin marketplace add /path/to/python-powers
+```
+
+## Layout
+
+```text
+.claude-plugin/
+  plugin.json          plugin manifest
+  marketplace.json     single-plugin marketplace, so the repo installs directly
+hooks/
+  hooks.json           SessionStart hook
+  rules-index.md       the index the hook prints into the session
+skills/<rule>/SKILL.md one skill per rule
+```
+
+## Adding a rule
+
+1. Check whether an existing skill already owns the topic; extend it instead of adding a near-duplicate.
+2. Otherwise create `skills/<rule-name>/SKILL.md` with `name` and a `description` that says when to use it.
+3. Add a one-line entry to `hooks/rules-index.md` and the table above.
+4. Bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
+
+## License
+
+MIT
