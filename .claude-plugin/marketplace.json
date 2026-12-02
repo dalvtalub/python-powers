@@ -1,0 +1,15 @@
+{
+  "name": "python-powers",
+  "description": "Opinionated Python coding rules for Claude Code.",
+  "owner": {
+    "name": "u.bulat"
+  },
+  "plugins": [
+    {
+      "name": "python-powers",
+      "source": "./",
+      "description": "Opinionated Python coding rules for Claude Code.",
+      "version": "0.1.0"
+    }
+  ]
+}
