@@ -55,6 +55,10 @@ hooks/
 skills/<rule>/SKILL.md one skill per rule
 scripts/
   check_skills.py      static checks for skills, manifests, index and README
+evals/
+  run_evals.py         headless claude runs that check skills fire and change the code
+  cases.json           eval cases
+  fixture/             small project the evals run in
 ```
 
 ## Checks
@@ -68,7 +72,10 @@ the table above. Lines starting with `warning:` are advisory; anything else fail
 uv run scripts/check_skills.py
 ```
 
-The same check runs as a pre-commit hook, together with basic whitespace and JSON/YAML checks:
+Skill evals run real `claude -p` sessions with and without the plugin and grade the result; see
+[evals/README.md](evals/README.md). `uv run evals/run_evals.py --validate` checks the cases offline.
+
+These checks run as pre-commit hooks, together with ruff and basic whitespace and JSON/YAML checks:
 
 ```bash
 uvx pre-commit install
@@ -81,7 +88,8 @@ uvx pre-commit run --all-files
 2. Otherwise create `skills/<rule-name>/SKILL.md` with `name` and a `description` that says when to use it.
 3. Add a one-line entry to `hooks/rules-index.md` and the table above.
 4. Bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
-5. Run `uv run scripts/check_skills.py`.
+5. Add at least one case to `evals/cases.json` that expects the skill.
+6. Run `uvx pre-commit run --all-files`.
 
 ## License
 

@@ -13,9 +13,33 @@ repos:
 
   - repo: local
     hooks:
+      - id: ruff-check
+        name: ruff check
+        entry: uvx ruff check --fix
+        language: system
+        types: [python]
+        exclude: ^evals/fixture/
+      - id: ruff-format
+        name: ruff format
+        entry: uvx ruff format
+        language: system
+        types: [python]
+        exclude: ^evals/fixture/
       - id: check-skills
         name: check skills
         entry: uv run scripts/check_skills.py
         language: system
         files: ^(skills/|hooks/|scripts/check_skills\.py$|\.claude-plugin/|README\.md$)
+        pass_filenames: false
+      - id: validate-eval-cases
+        name: validate eval cases
+        entry: uv run evals/run_evals.py --validate
+        language: system
+        files: ^(skills/|evals/)
+        pass_filenames: false
+      - id: test-eval-runner
+        name: test eval runner
+        entry: uv run --with pytest pytest evals/test_run_evals.py -q -p no:cacheprovider
+        language: system
+        files: ^evals/
         pass_filenames: false
