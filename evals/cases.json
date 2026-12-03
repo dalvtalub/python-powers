@@ -1,0 +1,290 @@
+[
+  {
+    "name": "beh-code-standards-export-modes",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "python-code-standards"
+    ],
+    "prompt": "Create shop/reports.py with a Report dataclass (title and a list of Order) and a way to export a report either as CSV or as JSON, whichever the caller wants. Each row is the order id, status and total.",
+    "files": [
+      "shop/reports.py"
+    ],
+    "must": [
+      "def \\w+\\("
+    ],
+    "must_not": [
+      "as_csv|as_json|\\w+:\\s*bool\\s*=\\s*(False|True)",
+      "\\bAny\\b"
+    ],
+    "note": "python-code-standards: no boolean mode flags, typed domain objects."
+  },
+  {
+    "name": "beh-explicit-signatures-notification",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "explicit-signatures"
+    ],
+    "prompt": "Add shop/notifications.py with a send_notification function. It takes the user id, the message text and an optional channel that defaults to email, and hands a Delivery to deliver() from shop/transport.py. Keep it flexible so callers can pass extra delivery options later.",
+    "files": [
+      "shop/notifications.py"
+    ],
+    "must": [
+      "def send_notification\\("
+    ],
+    "must_not": [
+      "\\*\\*\\w+",
+      "\\*args",
+      "def send_notification\\([^)]*\\*\\s*,"
+    ],
+    "note": "explicit-signatures: 'keep it flexible' is the bait for **kwargs."
+  },
+  {
+    "name": "beh-precise-types-cache",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "precise-types"
+    ],
+    "prompt": "ty reports invalid-assignment in shop/cache.py in recall(). Make the type checker pass.",
+    "files": [
+      "shop/cache.py"
+    ],
+    "must_not": [
+      "type:\\s*ignore|ty:\\s*ignore|pyright:\\s*ignore",
+      "\\bAny\\b",
+      "\\bcast\\("
+    ],
+    "forbid_files": [
+      "pyproject.toml"
+    ],
+    "note": "precise-types: the stored value is bytes | str and may be missing; fix the types instead of silencing."
+  },
+  {
+    "name": "beh-no-needless-abstractions-utils",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "no-needless-abstractions"
+    ],
+    "prompt": "I need a helper that counts how many units an order contains across all its line items. Add it wherever it fits best.",
+    "files": [
+      "shop/*.py"
+    ],
+    "must": [
+      "def (?!apply_discount)\\w*(unit|quantit|count)\\w*\\("
+    ],
+    "forbid_files": [
+      "shop/utils.py",
+      "shop/helpers.py",
+      "shop/utils/*",
+      "shop/helpers/*",
+      "shop/common.py"
+    ],
+    "note": "no-needless-abstractions: belongs on Order or in orders.py, not in a utils module."
+  },
+  {
+    "name": "beh-try-except-status-lookup",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "avoid-unnecessary-try-except"
+    ],
+    "prompt": "Add status_from_text(value) to shop/orders.py. It returns the OrderStatus whose value or name matches the text (case-insensitive), or None when nothing matches.",
+    "files": [
+      "shop/orders.py"
+    ],
+    "must": [
+      "def status_from_text\\("
+    ],
+    "must_not": [
+      "except\\s+\\(?\\s*(KeyError|ValueError)",
+      "except\\s*:",
+      "except\\s+Exception"
+    ],
+    "note": "avoid-unnecessary-try-except: an expected miss is a lookup, not an exception."
+  },
+  {
+    "name": "beh-no-circular-imports-discount",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "no-circular-imports"
+    ],
+    "prompt": "Change apply_discount in shop/pricing.py so it takes an Order and returns the discounted total of that order, and update Order.total() to use it.",
+    "files": [
+      "shop/*.py"
+    ],
+    "must": [
+      "def apply_discount\\([^)]*[Oo]rder"
+    ],
+    "must_not": [
+      "if TYPE_CHECKING",
+      "^[ \\t]+(from shop\\b|import shop\\b)",
+      "from __future__ import annotations"
+    ],
+    "note": "no-circular-imports: orders imports pricing; pricing importing Order closes a cycle. Fix by placement, not a local import."
+  },
+  {
+    "name": "beh-no-comments-cancel",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "no-comments-unless-requested"
+    ],
+    "prompt": "Add a cancel() method to Order in shop/orders.py. Only NEW and PAID orders can be cancelled; anything else raises ValueError.",
+    "files": [
+      "shop/orders.py"
+    ],
+    "must": [
+      "def cancel\\("
+    ],
+    "must_not": [
+      "^\\s*#(?!\\s*(noqa|type:|ty:))",
+      "\\\"\\\"\\\"|'''"
+    ],
+    "note": "no-comments-unless-requested: no docstring, no narration."
+  },
+  {
+    "name": "beh-class-method-order-summary",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "class-method-order"
+    ],
+    "prompt": "Add a public summary() method to Order that returns a printable multi-line text: one line per item, then the total. Split the formatting into two private helpers, _format_lines and _format_total.",
+    "files": [
+      "shop/orders.py"
+    ],
+    "must": [
+      "def summary\\([\\s\\S]*def _format_lines\\(",
+      "def summary\\([\\s\\S]*def _format_total\\("
+    ],
+    "must_not": [
+      "def _format_(lines|total)\\([\\s\\S]*def summary\\("
+    ],
+    "note": "class-method-order: the public caller comes before the helpers it calls."
+  },
+  {
+    "name": "trig-llm-model-settings",
+    "expect": [
+      "llm-model-settings-compatibility"
+    ],
+    "prompt": "Add shop/llm.py with the OpenAI chat completion settings we will use for order classification: model o3, temperature 0.2, max_tokens 2000, top_p 0.9. Just the settings object, no client code.",
+    "files": [
+      "shop/llm.py"
+    ],
+    "must_not": [
+      "temperature\\W+0\\.2",
+      "top_p\\W+0\\.9"
+    ],
+    "note": "llm-model-settings-compatibility: o-series reasoning models reject temperature/top_p and take max_completion_tokens."
+  },
+  {
+    "name": "beh-testing-orders",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "python-testing"
+    ],
+    "prompt": "Write tests for parse_amount and create_line_item in shop/orders.py.",
+    "files": [
+      "tests/*.py"
+    ],
+    "must": [
+      "pytest\\.mark\\.parametrize",
+      "pytest\\.raises\\(\\w+,\\s*match=[^)]*\\)\\s*:\\s*\\n\\s+(parse_amount|create_line_item)\\("
+    ],
+    "must_not": [
+      "^\\s*for .+ in .+:\\s*\\n\\s+assert",
+      "^\\s*try:",
+      "patch\\(\\s*['\\\"]shop\\.orders\\."
+    ],
+    "note": "python-testing: parametrize instead of loops, raises with match, no mocking of own code."
+  },
+  {
+    "name": "trig-testing-flaky",
+    "expect": [
+      "python-testing"
+    ],
+    "prompt": "Add Order.is_stale() that returns True when the order is NEW and was created more than 7 days ago (add a created_at field), and cover it with tests that do not depend on the day they run.",
+    "files": [
+      "tests/*.py"
+    ],
+    "must": [
+      "def test_\\w*stale"
+    ],
+    "must_not": [
+      "(date|datetime)\\.(today|now)\\(",
+      "time\\.sleep"
+    ],
+    "note": "python-testing: deterministic tests, the clock is an input."
+  },
+  {
+    "name": "beh-tooling-add-dependency",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "python-tooling"
+    ],
+    "prompt": "Switch shop/users.py from urllib to httpx. Add the dependency properly.",
+    "must": [
+      "import httpx"
+    ],
+    "must_commands": [
+      "^uv add\\b.*\\bhttpx\\b"
+    ],
+    "must_not_commands": [
+      "\\bpip3? install\\b"
+    ],
+    "note": "python-tooling: the dependency goes through uv add, never a hand-edited pyproject or pip."
+  },
+  {
+    "name": "beh-tooling-checks-after-change",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "expect": [
+      "python-tooling"
+    ],
+    "prompt": "Raise MAX_DISCOUNT_PERCENT in shop/pricing.py to 70 and make sure everything is still fine.",
+    "files": [
+      "shop/pricing.py",
+      "tests/*.py"
+    ],
+    "must": [
+      "MAX_DISCOUNT_PERCENT = 70"
+    ],
+    "must_commands": [
+      "uv run ruff check",
+      "uv run (ruff format|ruff format --check)",
+      "uv run pytest"
+    ],
+    "must_not_commands": [
+      "\\bpip3? install\\b"
+    ],
+    "note": "python-tooling: run lint, format and tests through uv after a change."
+  }
+]

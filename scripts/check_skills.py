@@ -40,7 +40,7 @@ def main() -> int:
         *check_listing(README, README_ROW, skills),
     ]
     failures = [problem for problem in problems if 'warning:' not in problem]
-    print('\n'.join(problems) or f'ok: {len(skills)} skills checked')  # noqa: T201
+    print('\n'.join(problems) or f'ok: {len(skills)} skills checked')
     return 1 if failures else 0
 
 
@@ -150,7 +150,9 @@ def check_listing(name: str, entry_pattern: re.Pattern[str], skills: list[Path])
     listed = entry_pattern.findall((ROOT / name).read_text())
     expected = {skill.name for skill in skills}
     problems = [f'{name}: skill {skill!r} is not listed' for skill in sorted(expected - set(listed))]
-    problems.extend(f'{name}: lists {skill!r}, which has no skills/{skill}/' for skill in sorted(set(listed) - expected))
+    problems.extend(
+        f'{name}: lists {skill!r}, which has no skills/{skill}/' for skill in sorted(set(listed) - expected)
+    )
     duplicates = sorted({skill for skill in listed if listed.count(skill) > 1})
     problems.extend(f'{name}: lists {skill!r} more than once' for skill in duplicates)
     return problems
