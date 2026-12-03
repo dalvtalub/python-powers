@@ -18,5 +18,9 @@ write code in that area.
 - `python-powers:no-comments-unless-requested` — no new comments or docstrings unless asked; no narration, no
   change notes.
 - `python-powers:class-method-order` — callers above callees, entry points above the private helpers they call.
+- `python-powers:python-testing` — test behaviour through the public interface, mock only what you cannot
+  control, one behaviour per test, no logic in tests, never weaken a test to make it pass.
+- `python-powers:python-tooling` — use the project's own tools; uv for dependencies, ruff, ty, and pytest on the
+  files you changed before calling work done; never silence a tool to get a green run.
 - `python-powers:llm-model-settings-compatibility` — check that a model family supports each setting before you
   add or copy an LLM model config.

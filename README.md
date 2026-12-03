@@ -17,6 +17,8 @@ rules into every session, so Claude knows they exist and opens the right skill b
 | `no-circular-imports` | A cycle means misplaced code: move the shared concept down, never hide it behind a local import. |
 | `no-comments-unless-requested` | No new comments or docstrings unless asked; no narration, no change notes. |
 | `class-method-order` | Callers above callees; entry points above the private helpers they call. |
+| `python-testing` | Test behaviour through the public interface; mock only boundaries; one behaviour per test. |
+| `python-tooling` | Use the project's tools; uv, ruff, ty, pytest on changed files; never silence a tool. |
 | `llm-model-settings-compatibility` | Check that a model family supports each setting before adding an LLM config. |
 
 A project's own `CLAUDE.md` and rules take precedence over these.

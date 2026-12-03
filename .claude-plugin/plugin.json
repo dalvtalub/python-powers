@@ -1,10 +1,10 @@
 {
   "name": "python-powers",
-  "description": "Opinionated Python coding rules for Claude Code: explicit signatures, precise types, no needless abstractions, no comment noise, no circular imports.",
-  "version": "0.1.0",
+  "description": "Opinionated Python coding rules for Claude Code: explicit signatures, precise types, no needless abstractions, no comment noise, no circular imports, testing and tooling habits.",
+  "version": "0.2.0",
   "author": {
     "name": "u.bulat"
   },
   "license": "MIT",
-  "keywords": ["python", "rules", "code-style", "skills", "typing"]
+  "keywords": ["python", "rules", "code-style", "skills", "typing", "testing", "pytest", "uv", "ruff"]
 }
