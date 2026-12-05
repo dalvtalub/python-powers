@@ -5,6 +5,12 @@ Opinionated Python coding rules for [Claude Code](https://claude.com/claude-code
 Each rule is a skill with the full text and good/bad examples. A `SessionStart` hook loads a short index of all
 rules into every session, so Claude knows they exist and opens the right skill before writing code in that area.
 
+A `PostToolUse` hook checks every Python file Claude writes or edits with ruff and ty and sends the diagnostics
+back, so Claude fixes them in the same turn. It uses the project's own tools: the binary in `.venv/bin`, then one on
+`PATH`, then `uvx` when the project configures the tool (`ruff.toml`, `ty.toml` or a `[tool.ruff]` / `[tool.ty]`
+section in `pyproject.toml`). A tool it cannot find is skipped. The hook only reports; it never rewrites the file.
+The hook needs [uv](https://docs.astral.sh/uv/) on `PATH`.
+
 ## Rules
 
 | Skill | In one line |
@@ -50,8 +56,10 @@ claude plugin marketplace add /path/to/python-powers
   plugin.json          plugin manifest
   marketplace.json     single-plugin marketplace, so the repo installs directly
 hooks/
-  hooks.json           SessionStart hook
-  rules-index.md       the index the hook prints into the session
+  hooks.json           SessionStart and PostToolUse hooks
+  rules-index.md       the index the SessionStart hook prints into the session
+  check_python.py      the PostToolUse hook: ruff and ty on the edited file
+  test_check_python.py tests for the hook
 skills/<rule>/SKILL.md one skill per rule
 scripts/
   check_skills.py      static checks for skills, manifests, index and README
