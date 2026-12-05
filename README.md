@@ -26,14 +26,14 @@ A project's own `CLAUDE.md` and rules take precedence over these.
 ## Install
 
 ```bash
-claude plugin marketplace add <your-github-user>/python-powers
+claude plugin marketplace add dalvtalub/python-powers
 claude plugin install python-powers@python-powers
 ```
 
 Or inside Claude Code:
 
 ```text
-/plugin marketplace add <your-github-user>/python-powers
+/plugin marketplace add dalvtalub/python-powers
 /plugin install python-powers@python-powers
 ```
 
