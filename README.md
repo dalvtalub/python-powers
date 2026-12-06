@@ -31,6 +31,8 @@ A project's own `CLAUDE.md` and rules take precedence over these.
 
 ## Install
 
+### For yourself, in every project
+
 ```bash
 claude plugin marketplace add dalvtalub/python-powers
 claude plugin install python-powers@python-powers
@@ -43,7 +45,61 @@ Or inside Claude Code:
 /plugin install python-powers@python-powers
 ```
 
-For local development, point the marketplace at the checkout instead:
+This uses the default `user` scope: the plugin is enabled in `~/.claude/settings.json` and applies to every project
+you open.
+
+### For a team, in one project
+
+Run this in the root of the project that should use the plugin:
+
+```bash
+claude plugin marketplace add dalvtalub/python-powers
+claude plugin install python-powers@python-powers --scope project
+```
+
+It records the plugin in the project's `.claude/settings.json`. Commit that file; anyone who opens the project in
+Claude Code is then asked to install the marketplace and the plugin. You can also write the file by hand:
+
+```json
+{
+  "extraKnownMarketplaces": {
+    "python-powers": {
+      "source": { "source": "github", "repo": "dalvtalub/python-powers" }
+    }
+  },
+  "enabledPlugins": {
+    "python-powers@python-powers": true
+  }
+}
+```
+
+To enable it only for yourself in one project, use `--scope local` instead; it writes
+`.claude/settings.local.json`, which is not committed.
+
+| Scope | Setting written to | Who gets the plugin |
+| --- | --- | --- |
+| `user` (default) | `~/.claude/settings.json` | you, in every project |
+| `project` | `.claude/settings.json` (committed) | everyone working in the project |
+| `local` | `.claude/settings.local.json` (not committed) | you, in this project only |
+
+In every scope the plugin files themselves are downloaded to `~/.claude/plugins/cache/`, one folder per version; the
+project only holds the setting, never a copy of the plugin.
+
+### Updating
+
+New versions ship when `version` in `.claude-plugin/plugin.json` changes. To pick one up:
+
+```bash
+claude plugin marketplace update python-powers
+claude plugin update python-powers@python-powers
+```
+
+Then restart Claude Code. Or turn on auto-update for the `python-powers` marketplace in `/plugin`, so new versions
+are fetched when Claude Code starts.
+
+### Local development
+
+Point the marketplace at the checkout instead:
 
 ```bash
 claude plugin marketplace add /path/to/python-powers

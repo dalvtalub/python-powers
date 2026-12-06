@@ -27,6 +27,7 @@ FENCE = re.compile(r'^\s*```(.*)$')
 LINK = re.compile(r'\]\(([^)\s]+)\)')
 INDEX_ENTRY = re.compile(rf'^- `{PLUGIN_NAME}:([\w-]+)`', re.MULTILINE)
 README_ROW = re.compile(r'^\| `([\w-]+)` \|', re.MULTILINE)
+README_RULES_SECTION = re.compile(r'^## Rules\n(.*?)(?=^## |\Z)', re.MULTILINE | re.DOTALL)
 PLUGIN_ROOT_VARIABLE = '${CLAUDE_PLUGIN_ROOT}/'
 
 
@@ -36,8 +37,12 @@ def main() -> int:
         *check_manifests(),
         *check_hooks(),
         *(problem for skill in skills for problem in check_skill(skill)),
-        *check_listing(RULES_INDEX, INDEX_ENTRY, skills),
-        *check_listing(README, README_ROW, skills),
+        *check_listing(
+            name=RULES_INDEX, text=(ROOT / RULES_INDEX).read_text(), entry_pattern=INDEX_ENTRY, skills=skills
+        ),
+        *check_listing(
+            name=f'{README} (Rules section)', text=readme_rules_section(), entry_pattern=README_ROW, skills=skills
+        ),
     ]
     failures = [problem for problem in problems if 'warning:' not in problem]
     print('\n'.join(problems) or f'ok: {len(skills)} skills checked')
@@ -146,8 +151,13 @@ def check_markdown(path: Path, text: str) -> list[str]:
     return problems
 
 
-def check_listing(name: str, entry_pattern: re.Pattern[str], skills: list[Path]) -> list[str]:
-    listed = entry_pattern.findall((ROOT / name).read_text())
+def readme_rules_section() -> str:
+    match = README_RULES_SECTION.search((ROOT / README).read_text())
+    return match.group(1) if match else ''
+
+
+def check_listing(name: str, text: str, entry_pattern: re.Pattern[str], skills: list[Path]) -> list[str]:
+    listed = entry_pattern.findall(text)
     expected = {skill.name for skill in skills}
     problems = [f'{name}: skill {skill!r} is not listed' for skill in sorted(expected - set(listed))]
     problems.extend(
