@@ -23,6 +23,7 @@ SKILLS_DIR = REPO_ROOT / 'skills'
 RESULTS_ROOT = EVALS_DIR / 'results'
 PLUGIN_NAME = 'python-powers'
 ARMS = ('with', 'without')
+ANY_SKILL = '*'
 DEFAULT_FILES = ('*.py',)
 DEFAULT_MAX_TURNS = 25
 CONTEXT_FILES = ('CLAUDE.md', 'AGENTS.md')
@@ -64,6 +65,7 @@ CASE_KEYS = frozenset(
         'must_commands',
         'must_not_commands',
         'max_turns',
+        'lint_clean',
         'note',
     }
 )
@@ -83,6 +85,7 @@ class Case:
     must_commands: tuple[str, ...] = ()
     must_not_commands: tuple[str, ...] = ()
     max_turns: int = DEFAULT_MAX_TURNS
+    lint_clean: bool = False
 
 
 @dataclass(frozen=True)
@@ -142,6 +145,7 @@ def main() -> int:
     results_dir.mkdir(parents=True)
     results = run_plan(plan=plan, args=args, results_dir=results_dir)
     (results_dir / 'all.json').write_text(json.dumps([asdict(result) for result in results], indent=2))
+    (results_dir / 'summary.md').write_text(summary_table(results))
     print(report(results))
     print(f'\nresults: {results_dir}')
     failed = [result for result in results if result.error or (result.arm == 'with' and not result.passed)]
@@ -171,10 +175,23 @@ def load_cases(path: Path) -> list[Case]:
         unknown = set(raw) - CASE_KEYS
         if unknown:
             raise SystemExit(f'{raw.get("name", "<unnamed>")}: unknown keys {sorted(unknown)}')
-        values = {
-            key: tuple(value) if isinstance(value, list) else value for key, value in raw.items() if key != 'note'
-        }
-        cases.append(Case(**values))
+        cases.append(
+            Case(
+                name=raw['name'],
+                prompt=raw['prompt'],
+                arms=tuple(raw.get('arms', Case.arms)),
+                expect=tuple(raw.get('expect', ())),
+                forbid=tuple(raw.get('forbid', ())),
+                files=tuple(raw.get('files', DEFAULT_FILES)),
+                must=tuple(raw.get('must', ())),
+                must_not=tuple(raw.get('must_not', ())),
+                forbid_files=tuple(raw.get('forbid_files', ())),
+                must_commands=tuple(raw.get('must_commands', ())),
+                must_not_commands=tuple(raw.get('must_not_commands', ())),
+                max_turns=int(raw.get('max_turns', DEFAULT_MAX_TURNS)),
+                lint_clean=bool(raw.get('lint_clean', False)),
+            )
+        )
     return cases
 
 
@@ -201,9 +218,13 @@ def validate_case(case: Case, fixture_dir: Path, skill_names: set[str]) -> list[
     problems.extend(f'unknown arm {arm!r}' for arm in case.arms if arm not in ARMS)
     if 'with' not in case.arms:
         problems.append('arms must include "with"')
-    problems.extend(f'unknown skill {skill!r}' for skill in (*case.expect, *case.forbid) if skill not in skill_names)
-    checks = (case.must, case.must_not, case.forbid_files, case.must_commands, case.must_not_commands)
-    if not case.expect and not any(checks):
+    problems.extend(
+        f'unknown skill {skill!r}'
+        for skill in (*case.expect, *case.forbid)
+        if skill not in skill_names and skill != ANY_SKILL
+    )
+    checks = (case.must, case.must_not, case.forbid_files, case.must_commands, case.must_not_commands, case.lint_clean)
+    if not case.expect and not case.forbid and not any(checks):
         problems.append('case checks nothing: add expect or a must/must_not rule')
     if 'without' in case.arms and not any(checks):
         problems.append('a "without" arm needs code or command checks; skill checks only grade the "with" arm')
@@ -296,7 +317,8 @@ def run_one(case: Case, arm: str, run: int, args: argparse.Namespace, results_di
     stem.with_suffix('.changed.txt').write_text(
         ''.join(f'===== {path}\n{text}\n' for path, text in sorted(changed.items()))
     )
-    result.checks = grade(case=case, arm=arm, trace=trace, changed=changed)
+    lint_problems = lint_changed_files(workdir=workdir, changed=changed) if case.lint_clean else None
+    result.checks = grade(case=case, arm=arm, trace=trace, changed=changed, lint_problems=lint_problems)
     return finish(result=result, workdir=workdir, keep=args.keep_workdirs)
 
 
@@ -398,18 +420,36 @@ def changed_files(workdir: Path) -> dict[str, str]:
     return changed
 
 
-def grade(case: Case, arm: str, trace: Trace, changed: dict[str, str]) -> list[Check]:
+def lint_changed_files(workdir: Path, changed: dict[str, str]) -> str:
+    python_files = sorted(path for path in changed if path.endswith('.py'))
+    if not python_files:
+        return ''
+    completed = subprocess.run(
+        ['uvx', '--quiet', 'ruff', 'check', '--no-fix', '--quiet', '--output-format', 'concise', *python_files],
+        cwd=workdir,
+        env=child_env(),
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return (completed.stdout + completed.stderr).strip() if completed.returncode else ''
+
+
+def grade(case: Case, arm: str, trace: Trace, changed: dict[str, str], lint_problems: str | None = None) -> list[Check]:
     checks = []
     if arm == 'with':
         checks.extend(Check(name=f'skill {skill} fired', passed=skill in trace.skills) for skill in case.expect)
         first_expected = min(
             (trace.skills.index(skill) for skill in case.expect if skill in trace.skills), default=None
         )
-        for skill in case.forbid:
+        forbidden = sorted(set(trace.skills) - set(case.expect)) if ANY_SKILL in case.forbid else case.forbid
+        for skill in forbidden:
             fired_early = skill in trace.skills and (
                 first_expected is None or trace.skills.index(skill) < first_expected
             )
             checks.append(Check(name=f'skill {skill} did not fire first', passed=not fired_early))
+        if ANY_SKILL in case.forbid and not forbidden:
+            checks.append(Check(name='no unexpected skill fired first', passed=True))
     graded = {path: text for path, text in changed.items() if matches_any(path=path, patterns=case.files)}
     checks.extend(
         Check(name=f'changed {pattern}', passed=any(fnmatch(path, pattern) for path in changed))
@@ -441,6 +481,9 @@ def grade(case: Case, arm: str, trace: Trace, changed: dict[str, str]) -> list[C
         )
         for pattern in case.must_not_commands
     )
+    if lint_problems is not None:
+        name = f'ruff clean, found:\n{lint_problems}' if lint_problems else 'ruff clean'
+        checks.append(Check(name=name, passed=not lint_problems))
     return checks
 
 
@@ -477,6 +520,30 @@ def report(results: list[RunResult]) -> str:
     models = sorted({result.trace.model for result in results if result.trace and result.trace.model})
     lines.append(f'\ncost ${sum(costs):.2f} over {len(results)} runs; models: {", ".join(models) or "unknown"}')
     return '\n'.join(lines)
+
+
+def summary_table(results: list[RunResult]) -> str:
+    models = sorted({result.trace.model for result in results if result.trace and result.trace.model})
+    lines = [
+        f'Model: {", ".join(models) or "unknown"}',
+        '',
+        '| Case | with: passed | without: passed | lift |',
+        '| --- | --- | --- | --- |',
+    ]
+    for case_name in sorted({result.case for result in results}):
+        case_results = [result for result in results if result.case == case_name and not result.error]
+        cells = []
+        means = []
+        for arm in ARMS:
+            arm_results = [result for result in case_results if result.arm == arm]
+            if not arm_results:
+                cells.append('-')
+                continue
+            cells.append(f'{sum(result.passed for result in arm_results)}/{len(arm_results)}')
+            means.append(sum(result.score for result in arm_results) / len(arm_results))
+        lift = f'{means[0] - means[1]:+.2f}' if len(means) == len(ARMS) else '-'
+        lines.append(f'| `{case_name}` | {cells[0]} | {cells[1]} | {lift} |')
+    return '\n'.join(lines) + '\n'
 
 
 def status_word(result: RunResult) -> str:

@@ -17,6 +17,7 @@ MARKETPLACE_MANIFEST = '.claude-plugin/marketplace.json'
 HOOKS_FILE = 'hooks/hooks.json'
 RULES_INDEX = 'hooks/rules-index.md'
 README = 'README.md'
+CHANGELOG = 'CHANGELOG.md'
 ALLOWED_FRONTMATTER_KEYS = {'name', 'description', 'disable-model-invocation'}
 SKILL_LINES_TARGET = 150
 SKILL_LINES_LIMIT = 300
@@ -72,6 +73,11 @@ def check_manifests() -> list[str]:
         problems.append(
             f'plugin versions differ: {PLUGIN_MANIFEST}={plugin_version}, {MARKETPLACE_MANIFEST}={marketplace_version}'
         )
+    changelog = ROOT / CHANGELOG
+    if plugin_version and not (
+        changelog.exists() and re.search(rf'^## {re.escape(plugin_version)}\b', changelog.read_text(), re.MULTILINE)
+    ):
+        problems.append(f'{CHANGELOG}: no "## {plugin_version}" entry for the current version')
     return problems
 
 

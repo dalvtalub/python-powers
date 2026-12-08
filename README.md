@@ -2,14 +2,23 @@
 
 Opinionated Python coding rules for [Claude Code](https://claude.com/claude-code), packaged as a plugin.
 
-Each rule is a skill with the full text and good/bad examples. A `SessionStart` hook loads a short index of all
-rules into every session, so Claude knows they exist and opens the right skill before writing code in that area.
+Each rule is a skill with the full text and good/bad examples. In a Python project (a `pyproject.toml`,
+`requirements.txt`, `uv.lock` or similar marker, or tracked `.py` files) a `SessionStart` hook loads a short index of
+all rules into the session, so Claude knows they exist and opens the right skill before writing code in that area.
+Other projects get nothing, so a user-scope install costs no context outside Python work.
 
-A `PostToolUse` hook checks every Python file Claude writes or edits with ruff and ty and sends the diagnostics
-back, so Claude fixes them in the same turn. It uses the project's own tools: the binary in `.venv/bin`, then one on
-`PATH`, then `uvx` when the project configures the tool (`ruff.toml`, `ty.toml` or a `[tool.ruff]` / `[tool.ty]`
-section in `pyproject.toml`). A tool it cannot find is skipped. The hook only reports; it never rewrites the file.
-The hook needs [uv](https://docs.astral.sh/uv/) on `PATH`.
+A `PostToolUse` hook checks every Python file Claude writes or edits with ruff and ty:
+
+- It uses the project's own tools: the binary in the project's `.venv` (searched up to the repository root, so a uv
+  workspace's shared `.venv` is found), otherwise the tool on `PATH` or through `uvx`, but only when the project
+  configures it (`ruff.toml`, `ty.toml` or a `[tool.ruff]` / `[tool.ty]` section in `pyproject.toml`). A project on
+  mypy never gets ty findings.
+- Problems in the lines Claude just edited are sent back as blocking feedback, so Claude fixes them in the same turn.
+  Problems elsewhere in the file, usually pre-existing ones, arrive as a short non-blocking note with a count, so a
+  legacy file does not flood the context on every edit.
+- A tool that fails to run (bad config, crash, timeout) is reported in that note instead of passing silently.
+- It only reports; it never rewrites the file. It runs through [uv](https://docs.astral.sh/uv/) when uv is on `PATH`
+  and falls back to `python3` (3.9 or newer) otherwise.
 
 ## Rules
 
@@ -87,7 +96,8 @@ project only holds the setting, never a copy of the plugin.
 
 ### Updating
 
-New versions ship when `version` in `.claude-plugin/plugin.json` changes. To pick one up:
+New versions ship when `version` in `.claude-plugin/plugin.json` changes; [CHANGELOG.md](CHANGELOG.md) lists what
+each one changed. To pick one up:
 
 ```bash
 claude plugin marketplace update python-powers
@@ -113,24 +123,29 @@ claude plugin marketplace add /path/to/python-powers
   marketplace.json     single-plugin marketplace, so the repo installs directly
 hooks/
   hooks.json           SessionStart and PostToolUse hooks
-  rules-index.md       the index the SessionStart hook prints into the session
+  session_start.sh     the SessionStart hook: prints the index in Python projects only
+  rules-index.md       the index it prints into the session
   check_python.py      the PostToolUse hook: ruff and ty on the edited file
-  test_check_python.py tests for the hook
+  test_hooks.py        tests for both hooks
 skills/<rule>/SKILL.md one skill per rule
 scripts/
   check_skills.py      static checks for skills, manifests, index and README
 evals/
   run_evals.py         headless claude runs that check skills fire and change the code
   cases.json           eval cases
+  RESULTS.md           pass counts and lift from the last full run
   fixture/             small project the evals run in
+.github/workflows/
+  checks.yml           runs the pre-commit checks and tests on every push and pull request
+CHANGELOG.md           what changed in each version
 ```
 
 ## Checks
 
 `scripts/check_skills.py` validates each skill's frontmatter (valid YAML, `name` matching the folder), line and
 word budgets, language tags on code fences, and relative links. It also checks that both manifests carry the same
-version, that the hook's files exist, and that every skill is listed exactly once in `hooks/rules-index.md` and in
-the table above. Lines starting with `warning:` are advisory; anything else fails.
+version, that `CHANGELOG.md` has an entry for that version, that the hook's files exist, and that every skill is
+listed exactly once in `hooks/rules-index.md` and in the table above. Lines starting with `warning:` are advisory; anything else fails.
 
 ```bash
 uv run scripts/check_skills.py
@@ -139,7 +154,8 @@ uv run scripts/check_skills.py
 Skill evals run real `claude -p` sessions with and without the plugin and grade the result; see
 [evals/README.md](evals/README.md). `uv run evals/run_evals.py --validate` checks the cases offline.
 
-These checks run as pre-commit hooks, together with ruff and basic whitespace and JSON/YAML checks:
+These checks run as pre-commit hooks, together with ruff and basic whitespace and JSON/YAML checks, and in CI on
+every push and pull request:
 
 ```bash
 uvx pre-commit install
@@ -151,7 +167,8 @@ uvx pre-commit run --all-files
 1. Check whether an existing skill already owns the topic; extend it instead of adding a near-duplicate.
 2. Otherwise create `skills/<rule-name>/SKILL.md` with `name` and a `description` that says when to use it.
 3. Add a one-line entry to `hooks/rules-index.md` and the table above.
-4. Bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`.
+4. Bump `version` in `.claude-plugin/plugin.json` and `.claude-plugin/marketplace.json`, and add a `CHANGELOG.md`
+   entry for it.
 5. Add at least one case to `evals/cases.json` that expects the skill.
 6. Run `uvx pre-commit run --all-files`.
 

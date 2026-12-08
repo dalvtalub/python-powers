@@ -27,7 +27,7 @@ uv run evals/run_evals.py --runs 3 --model sonnet             # full suite, thre
 | Flag | Default | Meaning |
 | --- | --- | --- |
 | `--only NAME...` | every case | run these cases |
-| `--prefix P...` | every case | run cases whose name starts with any of these (`trig-`, `beh-`) |
+| `--prefix P...` | every case | run cases whose name starts with any of these (`trig-`, `beh-`, `neg-`) |
 | `--arms` | `case` | `case` runs each case's own arms; `with` / `without` force one |
 | `--runs N` | 1 | repetitions per case and arm |
 | `--model NAME` | CLI default | pass it for any run you want to compare with another |
@@ -36,7 +36,7 @@ uv run evals/run_evals.py --runs 3 --model sonnet             # full suite, thre
 | `--keep-workdirs` | off | keep the throwaway project copies |
 | `EVAL_WORK_ROOT` (env) | system temp dir | where the copies are made |
 
-Each run costs real tokens: a full run is 13 cases and 24 sessions. Start with `--model haiku` or `--only`.
+Each run costs real tokens: a full run is 15 cases and 27 sessions. Start with `--model haiku` or `--only`.
 
 Sessions run with `--setting-sources project`, so user-level settings and installed plugins (including an installed
 copy of python-powers) stay out of both arms. They are limited to file tools and a short list of `uv` commands; a
@@ -44,12 +44,13 @@ denied command still counts as attempted for `must_commands`. The runner refuses
 `AGENTS.md` above it, because that file would brief both arms.
 
 Results land in `evals/results/<stamp>/` (gitignored): the raw `*.stream.jsonl` transcript, the changed files as
-`*.changed.txt`, and `all.json`. The exit code is 1 when a `with` arm fails or any session errors.
+`*.changed.txt`, `all.json`, and `summary.md`, a table of pass counts and lift per case. After a full run worth
+keeping, copy `summary.md` to [`RESULTS.md`](RESULTS.md) so the repository records which rules change behaviour. The exit code is 1 when a `with` arm fails or any session errors.
 
 ## Case format
 
-Cases live in [`cases.json`](cases.json). Names start with `trig-` (mainly checks routing, `with` arm only) or `beh-`
-(both arms, checks behaviour).
+Cases live in [`cases.json`](cases.json). Names start with `trig-` (mainly checks routing, `with` arm only), `beh-`
+(both arms, checks behaviour) or `neg-` (a task where no python-powers skill should load).
 
 ```json
 {
@@ -67,12 +68,13 @@ Cases live in [`cases.json`](cases.json). Names start with `trig-` (mainly check
 | Key | Meaning |
 | --- | --- |
 | `expect` | skills that must fire in the `with` arm (names without the `python-powers:` prefix) |
-| `forbid` | skills that must not fire before the first expected skill |
+| `forbid` | skills that must not fire before the first expected skill; `"*"` means any skill not in `expect` |
 | `files` | globs; each must match a changed file, and `must` / `must_not` search only matching files. Default `*.py` |
 | `must` / `must_not` | regexes (multiline) over the full text of the changed files |
 | `forbid_files` | globs no added or changed file may match, such as `shop/utils.py` |
 | `must_commands` / `must_not_commands` | regexes over the Bash commands the session attempted |
 | `arms` | `["with"]` (default) or `["with", "without"]` |
+| `lint_clean` | `true`: the changed `.py` files must pass the fixture's ruff config (runs `uvx ruff`) |
 | `max_turns` | turn cap, default 25; a run that hits it is graded on what it did |
 
 `--validate` (also a pre-commit hook) rejects unknown keys, unknown skills, bad regexes, a `must_not` that already

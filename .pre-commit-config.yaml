@@ -29,7 +29,7 @@ repos:
         name: check skills
         entry: uv run scripts/check_skills.py
         language: system
-        files: ^(skills/|hooks/|scripts/check_skills\.py$|\.claude-plugin/|README\.md$)
+        files: ^(skills/|hooks/|scripts/check_skills\.py$|\.claude-plugin/|README\.md$|CHANGELOG\.md$)
         pass_filenames: false
       - id: validate-eval-cases
         name: validate eval cases
@@ -43,9 +43,9 @@ repos:
         language: system
         files: ^evals/
         pass_filenames: false
-      - id: test-check-python-hook
-        name: test check_python hook
-        entry: uv run --with pytest pytest hooks/test_check_python.py -q -p no:cacheprovider
+      - id: test-hooks
+        name: test hooks
+        entry: uv run --with pytest pytest hooks/test_hooks.py -q -p no:cacheprovider
         language: system
         files: ^hooks/
         pass_filenames: false

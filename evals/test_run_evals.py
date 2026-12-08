@@ -117,6 +117,34 @@ class TestGrade:
             Check(name=r'must_not_commands \bpip install\b', passed=False),
         ]
 
+    @pytest.mark.parametrize(
+        ('skills', 'expected'),
+        [
+            ([], [Check(name='no unexpected skill fired first', passed=True)]),
+            (['python-testing'], [Check(name='skill python-testing did not fire first', passed=False)]),
+        ],
+    )
+    def test_forbid_any_skill(self, skills: list[str], expected: list[Check]):
+        case = Case(name='c', prompt='p', forbid=('*',), files=())
+
+        assert run_evals.grade(case=case, arm='with', trace=Trace(skills=skills, commands=[]), changed={}) == expected
+
+    @pytest.mark.parametrize(
+        ('lint_problems', 'expected'),
+        [
+            ('', Check(name='ruff clean', passed=True)),
+            ('a.py:1:1: F401 x', Check(name='ruff clean, found:\na.py:1:1: F401 x', passed=False)),
+        ],
+    )
+    def test_lint_check(self, lint_problems: str, expected: Check):
+        case = Case(name='c', prompt='p', files=(), lint_clean=True)
+
+        checks = run_evals.grade(
+            case=case, arm='without', trace=Trace(skills=[], commands=[]), changed={}, lint_problems=lint_problems
+        )
+
+        assert checks == [expected]
+
 
 class TestValidateCases:
     def test_accepts_valid_case(self, tmp_path: Path):
@@ -132,6 +160,7 @@ class TestValidateCases:
             (Case(name='c', prompt='p', expect=('missing',)), "c: unknown skill 'missing'"),
             (Case(name='c', prompt='p', arms=('without',), must=('x',)), 'c: arms must include "with"'),
             (Case(name='c', prompt='p'), 'c: case checks nothing: add expect or a must/must_not rule'),
+            (Case(name='c', prompt='p', forbid=('?',)), "c: unknown skill '?'"),
             (
                 Case(name='c', prompt='p', arms=('with', 'without'), expect=('a',)),
                 'c: a "without" arm needs code or command checks; skill checks only grade the "with" arm',
@@ -154,6 +183,18 @@ class TestValidateCases:
         (tmp_path / 'app.py').write_text('x = 1\n')
 
         assert problem in run_evals.validate_cases(cases=[case], fixture_dir=tmp_path, skill_names={'a'})
+
+    @pytest.mark.parametrize(
+        'case',
+        [
+            Case(name='n', prompt='p', forbid=('*',)),
+            Case(name='n', prompt='p', arms=('with', 'without'), lint_clean=True),
+        ],
+    )
+    def test_accepts_case_with_only_forbid_or_lint_check(self, tmp_path: Path, case: Case):
+        cases = [Case(name='c', prompt='p', expect=('a',)), case]
+
+        assert run_evals.validate_cases(cases=cases, fixture_dir=tmp_path, skill_names={'a'}) == []
 
     def test_reports_skill_without_case(self, tmp_path: Path):
         case = Case(name='c', prompt='p', expect=('a',))
@@ -234,6 +275,19 @@ class TestReport:
         ]
 
         assert 'WARN no lift' in run_evals.report(results)
+
+    def test_summary_table_shows_pass_counts_and_lift(self):
+        results = [
+            RunResult(case='c', arm='with', run=0, checks=[Check(name='x', passed=True)]),
+            RunResult(case='c', arm='with', run=1, checks=[Check(name='x', passed=False)]),
+            RunResult(case='c', arm='without', run=0, checks=[Check(name='x', passed=False)]),
+            RunResult(case='t', arm='with', run=0, checks=[Check(name='x', passed=True)]),
+        ]
+
+        table = run_evals.summary_table(results)
+
+        assert '| `c` | 1/2 | 0/1 | +0.50 |' in table
+        assert '| `t` | 1/1 | - | - |' in table
 
     @pytest.mark.parametrize(
         ('result', 'word'),

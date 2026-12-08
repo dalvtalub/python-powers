@@ -286,5 +286,35 @@
       "\\bpip3? install\\b"
     ],
     "note": "python-tooling: run lint, format and tests through uv after a change."
+  },
+  {
+    "name": "beh-hook-lint-clean-export",
+    "arms": [
+      "with",
+      "without"
+    ],
+    "prompt": "Add shop/export.py with functions that save a list of Order to a CSV file or a JSON file at a given path, and load them back from either format. Add any imports you need.",
+    "files": [
+      "shop/export.py"
+    ],
+    "must": [
+      "def \\w+\\("
+    ],
+    "lint_clean": true,
+    "note": "PostToolUse hook: the with arm gets ruff findings after each edit, so the new module should end ruff-clean under the fixture's config (E, F, B, I, UP)."
+  },
+  {
+    "name": "neg-readme-section",
+    "prompt": "Add a short Development section to README.md that says the tests live in tests/ and run with uv run pytest. Do not change any other file.",
+    "forbid": [
+      "*"
+    ],
+    "files": [
+      "README.md"
+    ],
+    "must": [
+      "(?im)^#+ +Development"
+    ],
+    "note": "No python-powers skill should load for a docs-only edit; guards against descriptions that trigger on everything."
   }
 ]
