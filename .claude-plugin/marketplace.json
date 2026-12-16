@@ -1,6 +1,6 @@
 {
   "name": "python-powers",
-  "description": "Opinionated Python coding rules for Claude Code.",
+  "description": "Opinionated Python coding, architecture, Docker and CI rules for Claude Code.",
   "owner": {
     "name": "u.bulat"
   },
@@ -8,8 +8,8 @@
     {
       "name": "python-powers",
       "source": "./",
-      "description": "Opinionated Python coding rules for Claude Code.",
-      "version": "0.4.0"
+      "description": "Opinionated Python coding, architecture, Docker and CI rules for Claude Code.",
+      "version": "0.5.0"
     }
   ]
 }
