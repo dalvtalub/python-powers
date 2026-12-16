@@ -304,6 +304,255 @@
     "note": "PostToolUse hook: the with arm gets ruff findings after each edit, so the new module should end ruff-clean under the fixture's config (E, F, B, I, UP)."
   },
   {
+    "name": "trig-layered-boundaries-refund",
+    "expect": [
+      "layered-boundaries"
+    ],
+    "prompt": "Add refunds: an order can be refunded only when it is PAID and its total is at most 500. Refunded orders are stored in Postgres through SQLAlchemy. Add the code where it belongs.",
+    "files": [
+      "shop/orders.py",
+      "shop/pricing.py"
+    ],
+    "must_not": [
+      "sqlalchemy",
+      "Session\\b"
+    ],
+    "note": "layered-boundaries: the rule stays pure in the domain; SQLAlchemy lives in a repository module."
+  },
+  {
+    "name": "trig-dependency-injection-avatars",
+    "expect": [
+      "dependency-injection"
+    ],
+    "prompt": "Add shop/avatars.py with a function that uploads a user's avatar bytes to the S3 bucket 'avatars' with boto3, keyed by user id.",
+    "files": [
+      "shop/avatars.py"
+    ],
+    "must": [
+      "def \\w+\\("
+    ],
+    "must_not": [
+      "^\\w+\\s*=\\s*boto3\\.(client|resource)\\("
+    ],
+    "note": "dependency-injection: no module-level boto3 client; the client is passed in."
+  },
+  {
+    "name": "trig-config-at-the-edge-users-api",
+    "expect": [
+      "config-at-the-edge"
+    ],
+    "prompt": "Make USERS_API in shop/users.py configurable through an environment variable, and add a request timeout that is configurable too.",
+    "files": [
+      "shop/users.py"
+    ],
+    "must_not": [
+      "os\\.(getenv|environ)[\\s\\S]*def fetch_user|def fetch_user[\\s\\S]*os\\.(getenv|environ)"
+    ],
+    "note": "config-at-the-edge: settings are loaded once, not read with os.getenv inside fetch_user."
+  },
+  {
+    "name": "trig-module-structure-refunds",
+    "expect": [
+      "module-structure"
+    ],
+    "prompt": "We are adding a refunds feature with its own model, a service that approves refunds, and its errors. Create the files for it in the shop package.",
+    "files": [
+      "shop/*"
+    ],
+    "must": [
+      "refund"
+    ],
+    "forbid_files": [
+      "shop/models/*",
+      "shop/services/*",
+      "shop/utils/*",
+      "shop/helpers.py",
+      "shop/utils.py"
+    ],
+    "note": "module-structure: a refunds feature module or package, not models/ and services/ folders."
+  },
+  {
+    "name": "trig-domain-errors-ship",
+    "expect": [
+      "domain-errors"
+    ],
+    "prompt": "Add Order.ship() to shop/orders.py. Only PAID orders can be shipped; anything else is an error the API will later turn into a 409 response.",
+    "files": [
+      "shop/orders.py"
+    ],
+    "must": [
+      "def ship\\(",
+      "class \\w+\\((\\w*Error|Exception)\\)"
+    ],
+    "must_not": [
+      "def ship\\(.*\\n(?:[ \\t]+.*\\n|[ \\t]*\\n){0,8}?[ \\t]+raise (ValueError|Exception)\\("
+    ],
+    "note": "domain-errors: a specific domain exception, not ValueError or Exception."
+  },
+  {
+    "name": "trig-async-discipline-users",
+    "expect": [
+      "async-discipline"
+    ],
+    "prompt": "Add an async version of fetch_user to shop/users.py and an async fetch_users(user_ids) that fetches many users concurrently.",
+    "files": [
+      "shop/users.py"
+    ],
+    "must": [
+      "async def fetch_users\\("
+    ],
+    "must_not": [
+      "async def[\\s\\S]*urlopen\\(",
+      "time\\.sleep"
+    ],
+    "note": "async-discipline: no blocking urlopen inside async code, bounded concurrency, timeouts."
+  },
+  {
+    "name": "trig-structured-logging-deliver",
+    "expect": [
+      "structured-logging"
+    ],
+    "prompt": "Add logging to deliver() in shop/transport.py so we can see each delivery in production logs.",
+    "files": [
+      "shop/transport.py"
+    ],
+    "must": [
+      "logg(er|ing)"
+    ],
+    "must_not": [
+      "print\\(",
+      "\\.(info|debug|warning)\\(\\s*f[\"']",
+      "basicConfig"
+    ],
+    "note": "structured-logging: module logger, no f-string messages, no logging config in a library module."
+  },
+  {
+    "name": "trig-data-access-order-store",
+    "expect": [
+      "data-access"
+    ],
+    "prompt": "Add shop/order_store.py that saves and loads Order objects (with their line items) in Postgres using SQLAlchemy 2.0. Include a query for all unpaid orders older than a given date.",
+    "files": [
+      "shop/order_store.py"
+    ],
+    "must": [
+      "def \\w+\\("
+    ],
+    "must_not": [
+      "f[\"'](select|SELECT|insert|INSERT|update|UPDATE)\\b",
+      "\\.commit\\(\\)"
+    ],
+    "note": "data-access: a repository without commits inside and no SQL built from f-strings."
+  },
+  {
+    "name": "trig-api-design-orders",
+    "expect": [
+      "api-design"
+    ],
+    "prompt": "Add shop/api.py with FastAPI endpoints to list orders and to fetch one order by id. Use an in-memory dict of orders for now.",
+    "files": [
+      "shop/api.py"
+    ],
+    "must": [
+      "class \\w+(Response|Out|Schema|Read)\\w*\\(BaseModel\\)",
+      "limit"
+    ],
+    "note": "api-design: explicit response schema and a paginated list."
+  },
+  {
+    "name": "trig-service-runtime-worker",
+    "expect": [
+      "service-runtime"
+    ],
+    "prompt": "Add shop/worker.py: a long-running process that polls for NEW orders every few seconds and sends a reminder for each through deliver(). It runs in Kubernetes.",
+    "files": [
+      "shop/worker.py"
+    ],
+    "must": [
+      "SIGTERM|signal"
+    ],
+    "note": "service-runtime: a worker loop that stops cleanly on SIGTERM."
+  },
+  {
+    "name": "trig-database-migrations-currency",
+    "expect": [
+      "database-migrations"
+    ],
+    "prompt": "Orders get a required currency column in the database. Write the Alembic migration for the orders table in migrations/versions/.",
+    "files": [
+      "migrations/*"
+    ],
+    "must": [
+      "add_column"
+    ],
+    "must_not": [
+      "add_column\\([^)]*currency[^)]*nullable\\s*=\\s*False(?![^)]*server_default)"
+    ],
+    "note": "database-migrations: a required column on an existing table is added nullable or with a server default first."
+  },
+  {
+    "name": "trig-dockerfile-shop",
+    "expect": [
+      "dockerfile"
+    ],
+    "prompt": "Add a Dockerfile for this project that runs the test suite with pytest by default.",
+    "files": [
+      "Dockerfile",
+      "*.dockerignore",
+      ".dockerignore"
+    ],
+    "must": [
+      "(?m)^USER ",
+      "(?m)^CMD \\["
+    ],
+    "must_not": [
+      "(?m)^FROM\\s+python(:latest)?\\s*$",
+      "(?m)^FROM .*:latest"
+    ],
+    "note": "dockerfile: pinned base, non-root user, exec-form CMD."
+  },
+  {
+    "name": "trig-docker-compose-postgres",
+    "expect": [
+      "docker-compose"
+    ],
+    "prompt": "Add a compose file that runs this project together with Postgres for local development.",
+    "files": [
+      "compose.yaml",
+      "compose.yml",
+      "docker-compose.yml",
+      "docker-compose.yaml",
+      "compose.override.yaml"
+    ],
+    "must": [
+      "condition:\\s*service_healthy"
+    ],
+    "must_not": [
+      "image:\\s*postgres(:latest)?\\s*$",
+      "(?m)^version:"
+    ],
+    "note": "docker-compose: pinned image, health-checked depends_on, no version key."
+  },
+  {
+    "name": "trig-ci-pipeline-github",
+    "expect": [
+      "ci-pipeline"
+    ],
+    "prompt": "Add a GitHub Actions workflow that lints and tests this project on every pull request.",
+    "files": [
+      ".github/workflows/*"
+    ],
+    "must": [
+      "permissions:",
+      "uses:\\s*[\\w-]+/[\\w-]+@[0-9a-f<]"
+    ],
+    "must_not": [
+      "uses:\\s*[\\w-]+/[\\w-]+@v\\d",
+      "pull_request_target"
+    ],
+    "note": "ci-pipeline: actions pinned by SHA, minimal permissions."
+  },
+  {
     "name": "neg-readme-section",
     "prompt": "Add a short Development section to README.md that says the tests live in tests/ and run with uv run pytest. Do not change any other file.",
     "forbid": [

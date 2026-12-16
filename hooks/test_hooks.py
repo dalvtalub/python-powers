@@ -8,7 +8,7 @@ import sys
 import pytest
 
 HOOKS_DIR = Path(__file__).parent
-CHECK_PYTHON = HOOKS_DIR / 'check_python.py'
+CHECK_EDIT = HOOKS_DIR / 'check_edit.py'
 SESSION_START = HOOKS_DIR / 'session_start.sh'
 SYSTEM_PATH = '/usr/bin:/bin'
 MODULE = 'import os\n\n\ndef total(prices: list[int]) -> int:\n    return sum(prices)\n'
@@ -16,7 +16,7 @@ MODULE = 'import os\n\n\ndef total(prices: list[int]) -> int:\n    return sum(pr
 
 def run_check(event: dict, path: str = SYSTEM_PATH) -> subprocess.CompletedProcess[str]:
     return subprocess.run(
-        [sys.executable, str(CHECK_PYTHON)],
+        [sys.executable, str(CHECK_EDIT)],
         input=json.dumps(event),
         capture_output=True,
         text=True,
@@ -56,7 +56,7 @@ def project(tmp_path: Path) -> Path:
     return tmp_path
 
 
-class TestCheckPython:
+class TestCheckEdit:
     def test_blocks_on_problems_in_edited_lines(self, project: Path):
         fake_tool(project / '.venv' / 'bin', 'ruff', 'module.py:5:5: F821 Undefined name `prices`', exit_code=1)
 
@@ -177,6 +177,114 @@ class TestCheckPython:
         assert result.returncode == 2
         assert 'F401' in result.stderr
         assert (project / 'module.py').read_text() == MODULE
+
+
+IMPORT_LINTER_CONFIG = '\n[tool.importlinter]\nroot_package = "shop"\n'
+BROKEN_CONTRACT = """Broken contracts
+----------------
+
+Layers point inward
+-------------------
+
+shop.domain is not allowed to import shop.infrastructure:
+
+-   shop.domain.orders -> shop.infrastructure.db (l.1)
+"""
+
+
+class TestInfrastructureTools:
+    def test_blocks_on_hadolint_problems_in_a_dockerfile(self, tmp_path: Path):
+        dockerfile = tmp_path / 'Dockerfile'
+        dockerfile.write_text('FROM python\n')
+        bin_dir = tmp_path / 'global-bin'
+        fake_tool(bin_dir, 'hadolint', f'{dockerfile}:1 DL3006 warning: Always tag the version of an image', 1)
+
+        result = run_check(write_event(dockerfile, tmp_path), path=f'{bin_dir}:{SYSTEM_PATH}')
+
+        assert result.returncode == 2
+        assert 'hadolint: ' in result.stderr
+        assert 'DL3006' in result.stderr
+
+    def test_reports_hadolint_problem_outside_edited_lines_without_blocking(self, tmp_path: Path):
+        dockerfile = tmp_path / 'Dockerfile.prod'
+        dockerfile.write_text('FROM python\nWORKDIR /app\nCOPY . .\n')
+        bin_dir = tmp_path / 'global-bin'
+        fake_tool(bin_dir, 'hadolint', f'{dockerfile}:1 DL3006 warning: Always tag the version of an image', 1)
+
+        result = run_check(edit_event(dockerfile, tmp_path, new_string='COPY . .'), path=f'{bin_dir}:{SYSTEM_PATH}')
+
+        assert result.returncode == 0
+        assert 'DL3006' in background_context(result)
+
+    def test_runs_shellcheck_on_shell_scripts(self, tmp_path: Path):
+        script = tmp_path / 'deploy.sh'
+        script.write_text('echo $1\n')
+        bin_dir = tmp_path / 'global-bin'
+        fake_tool(bin_dir, 'shellcheck', f'{script}:1:6: note: Double quote to prevent globbing. [SC2086]', 1)
+
+        result = run_check(write_event(script, tmp_path), path=f'{bin_dir}:{SYSTEM_PATH}')
+
+        assert result.returncode == 2
+        assert 'SC2086' in result.stderr
+
+    def test_runs_actionlint_only_on_github_workflows(self, tmp_path: Path):
+        workflows = tmp_path / '.github' / 'workflows'
+        workflows.mkdir(parents=True)
+        workflow = workflows / 'checks.yml'
+        workflow.write_text('on: push\n')
+        other_yaml = tmp_path / 'config.yml'
+        other_yaml.write_text('on: push\n')
+        bin_dir = tmp_path / 'global-bin'
+        fake_tool(bin_dir, 'actionlint', 'checks.yml:1:1: "jobs" section is missing [syntax-check]', 1)
+        path = f'{bin_dir}:{SYSTEM_PATH}'
+
+        workflow_result = run_check(write_event(workflow, tmp_path), path=path)
+        other_result = run_check(write_event(other_yaml, tmp_path), path=path)
+
+        assert workflow_result.returncode == 2
+        assert 'syntax-check' in workflow_result.stderr
+        assert other_result.returncode == 0
+        assert other_result.stdout == ''
+
+    def test_skips_infrastructure_files_when_the_linter_is_not_installed(self, tmp_path: Path):
+        dockerfile = tmp_path / 'Dockerfile'
+        dockerfile.write_text('FROM python\n')
+
+        result = run_check(write_event(dockerfile, tmp_path))
+
+        assert result.returncode == 0
+        assert result.stdout == ''
+        assert result.stderr == ''
+
+    def test_blocks_when_the_edited_module_breaks_an_import_contract(self, project: Path):
+        (project / 'pyproject.toml').write_text((project / 'pyproject.toml').read_text() + IMPORT_LINTER_CONFIG)
+        module = project / 'shop' / 'domain' / 'orders.py'
+        module.parent.mkdir(parents=True)
+        module.write_text('import shop.infrastructure.db\n')
+        fake_tool(project / '.venv' / 'bin', 'lint-imports', BROKEN_CONTRACT, exit_code=1)
+
+        result = run_check(write_event(module, project))
+
+        assert result.returncode == 2
+        assert 'import-linter: orders.py:1: shop.domain.orders imports shop.infrastructure.db' in result.stderr
+
+    def test_reports_contract_broken_by_another_module_without_blocking(self, project: Path):
+        (project / 'pyproject.toml').write_text((project / 'pyproject.toml').read_text() + IMPORT_LINTER_CONFIG)
+        fake_tool(project / '.venv' / 'bin', 'lint-imports', BROKEN_CONTRACT, exit_code=1)
+
+        result = run_check(write_event(project / 'module.py', project))
+
+        assert result.returncode == 0
+        assert 'shop.domain.orders imports shop.infrastructure.db' in background_context(result)
+
+    def test_skips_import_linter_when_the_project_has_no_contracts(self, project: Path):
+        bin_dir = project / 'global-bin'
+        fake_tool(bin_dir, 'lint-imports', BROKEN_CONTRACT, exit_code=1)
+
+        result = run_check(write_event(project / 'module.py', project), path=f'{bin_dir}:{SYSTEM_PATH}')
+
+        assert result.returncode == 0
+        assert result.stdout == ''
 
 
 class TestSessionStart:

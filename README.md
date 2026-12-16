@@ -1,18 +1,33 @@
 # python-powers
 
-Opinionated Python coding rules for [Claude Code](https://claude.com/claude-code), packaged as a plugin.
+Opinionated Python coding rules for [Claude Code](https://claude.com/claude-code), packaged as a plugin: how to write
+the code, how to structure a service, and how to ship it with Docker and CI.
 
 Each rule is a skill with the full text and good/bad examples. In a Python project (a `pyproject.toml`,
 `requirements.txt`, `uv.lock` or similar marker, or tracked `.py` files) a `SessionStart` hook loads a short index of
 all rules into the session, so Claude knows they exist and opens the right skill before writing code in that area.
 Other projects get nothing, so a user-scope install costs no context outside Python work.
 
-A `PostToolUse` hook checks every Python file Claude writes or edits with ruff and ty:
+A `PostToolUse` hook checks every file Claude writes or edits with the linter for its kind:
+
+| File | Tools |
+| --- | --- |
+| `*.py`, `*.pyi` | ruff, ty, and import-linter (layer contracts) |
+| `Dockerfile`, `Containerfile`, `*.dockerfile` | hadolint |
+| `*.sh`, `*.bash` | shellcheck |
+| `.github/workflows/*.yml` | actionlint |
+
+How it picks and reports:
 
 - It uses the project's own tools: the binary in the project's `.venv` (searched up to the repository root, so a uv
   workspace's shared `.venv` is found), otherwise the tool on `PATH` or through `uvx`, but only when the project
   configures it (`ruff.toml`, `ty.toml` or a `[tool.ruff]` / `[tool.ty]` section in `pyproject.toml`). A project on
   mypy never gets ty findings.
+- import-linter runs only when the project has contracts (`.importlinter` or `[tool.importlinter]`) and from the
+  project's environment, since it imports the code. A broken contract blocks only when the edited module is the one
+  that imports across the boundary.
+- hadolint, shellcheck and actionlint need no project config; they run when installed (`.venv` or `PATH`) and are
+  skipped silently otherwise.
 - Problems in the lines Claude just edited are sent back as blocking feedback, so Claude fixes them in the same turn.
   Problems elsewhere in the file, usually pre-existing ones, arrive as a short non-blocking note with a count, so a
   legacy file does not flood the context on every edit.
@@ -35,6 +50,25 @@ A `PostToolUse` hook checks every Python file Claude writes or edits with ruff a
 | `python-testing` | Test behaviour through the public interface; mock only boundaries; one behaviour per test. |
 | `python-tooling` | Use the project's tools; uv, ruff, ty, pytest on changed files; never silence a tool. |
 | `llm-model-settings-compatibility` | Check that a model family supports each setting before adding an LLM config. |
+
+### Architecture and infrastructure
+
+| Skill | In one line |
+| --- | --- |
+| `layered-boundaries` | Pure core, frameworks and I/O at the edges, dependencies point inward; import-linter contracts. |
+| `dependency-injection` | Pass collaborators in; build them once at the composition root; no module-level clients. |
+| `config-at-the-edge` | One typed settings object loaded at startup; values passed down; no `os.getenv` deep inside. |
+| `module-structure` | Group by feature, small public API per package, cohesive files. |
+| `domain-errors` | Specific domain exceptions, library errors translated in adapters, one mapping at the edge. |
+| `async-discipline` | No blocking calls on the loop, `TaskGroup`, timeouts on every outside call, bounded concurrency. |
+| `structured-logging` | Constant messages with fields, log once where handled, configure at the entry point, no secrets. |
+| `data-access` | Repositories, one transaction per use case, no N+1, bound parameters only. |
+| `api-design` | Schemas apart from models, thin handlers, pagination, status codes, no breaking changes. |
+| `service-runtime` | Stateless processes, graceful SIGTERM shutdown, liveness vs readiness, bounded retries. |
+| `database-migrations` | Generated and reviewed, expand-migrate-contract, short locks, reversible. |
+| `dockerfile` | Multi-stage uv build, pinned slim base, non-root, exec-form `CMD`, no secrets, `.dockerignore`. |
+| `docker-compose` | Pinned images, health-checked `depends_on`, no secrets, localhost ports, dev overrides apart. |
+| `ci-pipeline` | Actions pinned by SHA, minimal `permissions`, same uv commands as locally, no silenced checks. |
 
 A project's own `CLAUDE.md` and rules take precedence over these.
 
@@ -125,7 +159,7 @@ hooks/
   hooks.json           SessionStart and PostToolUse hooks
   session_start.sh     the SessionStart hook: prints the index in Python projects only
   rules-index.md       the index it prints into the session
-  check_python.py      the PostToolUse hook: ruff and ty on the edited file
+  check_edit.py        the PostToolUse hook: ruff, ty, import-linter, hadolint, shellcheck, actionlint
   test_hooks.py        tests for both hooks
 skills/<rule>/SKILL.md one skill per rule
 scripts/

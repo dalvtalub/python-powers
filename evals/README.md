@@ -36,7 +36,7 @@ uv run evals/run_evals.py --runs 3 --model sonnet             # full suite, thre
 | `--keep-workdirs` | off | keep the throwaway project copies |
 | `EVAL_WORK_ROOT` (env) | system temp dir | where the copies are made |
 
-Each run costs real tokens: a full run is 15 cases and 27 sessions. Start with `--model haiku` or `--only`.
+Each run costs real tokens: a full run is 29 cases and 41 sessions. Start with `--model haiku` or `--only`.
 
 Sessions run with `--setting-sources project`, so user-level settings and installed plugins (including an installed
 copy of python-powers) stay out of both arms. They are limited to file tools and a short list of `uv` commands; a

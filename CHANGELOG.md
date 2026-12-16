@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.5.0 — 2026-12-16
+
+- Architecture skills: `layered-boundaries`, `dependency-injection`, `config-at-the-edge`, `module-structure`,
+  `domain-errors`, `async-discipline`, `structured-logging`, `data-access`, `api-design`, `service-runtime` and
+  `database-migrations`.
+- Infrastructure skills: `dockerfile`, `docker-compose` and `ci-pipeline`.
+- The `PostToolUse` hook (now `hooks/check_edit.py`) also runs import-linter on Python files when the project has
+  contracts, hadolint on Dockerfiles, shellcheck on shell scripts and actionlint on GitHub workflows, when installed.
+- An eval case per new skill.
+
 ## 0.4.0 — 2026-12-08
 
 - The `PostToolUse` hook blocks only on problems in the lines Claude just edited. Problems elsewhere in the file
